@@ -26,7 +26,13 @@ Settings (environment variables):
 | `REQUIRE_CAMERA` | `false` makes the webcam optional (default: required) |
 | `SNAP_DIR` | Where webcam photos are stored (default `data/snapshots`) |
 
-`node scripts/build-demo.js` rebuilds `demo.html`, a single file that runs the whole app in the browser with no server, for showing people.
+### Check it without a server
+
+`assessment-test.html` is the whole app in one file, webcam and face detection included. Download it, then open it in Chrome or Edge by double-clicking it. Results are kept in that browser only, and camera photos are lost when you close the page, so use it for checking and demos, not real tests. The recruiter password is `demo`.
+
+`demo.html` is a smaller version without face detection, used for the online preview.
+
+`node scripts/build-demo.js` rebuilds both files after you change the code.
 
 ## Connecting it to AlignGrad
 

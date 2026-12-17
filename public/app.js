@@ -123,6 +123,14 @@
   const cam = { stream: null, video: null, ok: false, faceReady: null, checkTimer: 0, snapTimer: 0, noFace: 0, many: false, missing: false, busy: false };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+  // The all-in-one HTML file carries the model inside it; the server version fetches it.
+  function loadModel(fa) {
+    const m = window.FACE_MODEL;
+    if (!m) return fa.nets.tinyFaceDetector.loadFromUri('vendor/models');
+    const bin = Uint8Array.from(atob(m.bin), c => c.charCodeAt(0)).buffer;
+    return Promise.resolve(fa.nets.tinyFaceDetector.loadFromWeightMap(fa.tf.io.decodeWeights(bin, m.manifest[0].weights)));
+  }
+
   function loadFace() {
     if (cam.faceReady) return cam.faceReady;
     cam.faceReady = new Promise(resolve => {
@@ -132,7 +140,7 @@
       el.onload = () => resolve(window.faceapi || null);
       el.onerror = () => resolve(null);
       document.head.appendChild(el);
-    }).then(fa => (fa ? fa.nets.tinyFaceDetector.loadFromUri('vendor/models').then(() => fa) : null)).catch(() => null);
+    }).then(fa => (fa ? loadModel(fa).then(() => fa) : null)).catch(e => { console.warn('Face detector failed to load:', e); return null; });
     return cam.faceReady;
   }
 
@@ -140,8 +148,11 @@
   async function countFaces() {
     const fa = await loadFace();
     const v = cam.video;
-    if (!fa || !v || v.readyState < 2) return -1;
-    try { return (await fa.detectAllFaces(v, new fa.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 }))).length; } catch { return -1; }
+    // Wait up to 3 seconds for the camera's first picture before deciding the check cannot run.
+    for (let i = 0; v && v.readyState < 2 && i < 30; i++) await sleep(100);
+    if (!fa || !v || v.readyState < 2) { console.warn('Face check unavailable:', !fa ? 'detector did not load' : 'camera picture not ready'); return -1; }
+    try { return (await fa.detectAllFaces(v, new fa.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 }))).length; }
+    catch (e) { console.warn('Face check failed:', e); return -1; }
   }
 
   async function cameraOn() {
@@ -291,8 +302,10 @@
       mountVideo($('cam-box'));
       $('cam-on').hidden = true;
       msg('Checking your face…');
+      let tries = 0;
       while ($('cam-msg') && cameraLive()) {
         const n = await countFaces();
+        if (n === -1 && ++tries < 5) { await sleep(1000); continue; } // the first checks can fail while it warms up
         if (n === 1 || n === -1) {
           cam.ok = true;
           msg(n === 1 ? 'Face found. You are ready.' : 'Camera is on. The automatic face check could not load, so the recruiter will review your photos.', true);
