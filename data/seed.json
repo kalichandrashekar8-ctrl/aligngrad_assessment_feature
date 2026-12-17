@@ -1,0 +1,47 @@
+{
+  "jobs": [
+    { "id": "data-analyst", "title": "Data Analyst", "company": "Northwind Analytics", "skill": "Data analytics", "minutes": 10, "count": 8 },
+    { "id": "java-dev", "title": "Java Developer", "company": "Brightpath Software", "skill": "Java", "minutes": 10, "count": 8 },
+    { "id": "python-dev", "title": "Python Developer", "company": "Tidewater Labs", "skill": "Python", "minutes": 10, "count": 8 }
+  ],
+  "questions": [
+    { "id": "da1", "jobId": "data-analyst", "text": "Which SQL clause filters groups after aggregation?", "options": ["WHERE", "HAVING", "GROUP BY", "ORDER BY"], "answer": 1 },
+    { "id": "da2", "jobId": "data-analyst", "text": "What is the median of 3, 7, 9, 15, 21?", "options": ["7", "9", "11", "15"], "answer": 1 },
+    { "id": "da3", "jobId": "data-analyst", "text": "Which chart best shows how monthly sales changed over two years?", "options": ["Pie chart", "Line chart", "Scatter plot", "Histogram"], "answer": 1 },
+    { "id": "da4", "jobId": "data-analyst", "text": "Which Excel function finds a value in the first column of a range and returns a value from another column in the same row?", "options": ["VLOOKUP", "SUMIF", "COUNTA", "CONCAT"], "answer": 0 },
+    { "id": "da5", "jobId": "data-analyst", "text": "What does this query return?", "code": "SELECT COUNT(*)\nFROM orders\nWHERE amount > 100;", "options": ["The total of all amounts over 100", "The number of orders with an amount over 100", "The largest amount in orders", "Every order with an amount over 100"], "answer": 1 },
+    { "id": "da6", "jobId": "data-analyst", "text": "Which of these measures how spread out the data is?", "options": ["Mean", "Mode", "Standard deviation", "Median"], "answer": 2 },
+    { "id": "da7", "jobId": "data-analyst", "text": "In customers LEFT JOIN orders, what happens to a customer with no orders?", "options": ["The customer is left out", "The customer appears with NULL in the order columns", "The query fails", "The order columns show 0"], "answer": 1 },
+    { "id": "da8", "jobId": "data-analyst", "text": "A correlation coefficient of -0.9 means:", "options": ["No relationship", "A weak positive relationship", "A strong negative linear relationship", "One variable causes the other"], "answer": 2 },
+    { "id": "da9", "jobId": "data-analyst", "text": "What does this pandas code return?", "code": "df.groupby('region')['sales'].sum()", "options": ["The total sales for each region", "The number of rows for each region", "The overall total of sales", "The sales column sorted by region"], "answer": 0 },
+    { "id": "da10", "jobId": "data-analyst", "text": "Which of these is a categorical variable?", "options": ["Age in years", "City of residence", "Monthly income", "Temperature"], "answer": 1 },
+    { "id": "da11", "jobId": "data-analyst", "text": "With the IQR rule, a value is an outlier when it is above:", "options": ["Q3 + 1.5 × IQR", "The mean + 1 × IQR", "Q2 + IQR", "The maximum value"], "answer": 0 },
+    { "id": "da12", "jobId": "data-analyst", "text": "Which SQL keyword removes duplicate rows from a result?", "options": ["UNIQUE", "DISTINCT", "DELETE", "LIMIT"], "answer": 1 },
+
+    { "id": "jv1", "jobId": "java-dev", "text": "What does this print?", "code": "int x = 5;\nSystem.out.println(x++ + ++x);", "options": ["10", "11", "12", "13"], "answer": 2 },
+    { "id": "jv2", "jobId": "java-dev", "text": "Which of these is not a primitive type in Java?", "options": ["int", "boolean", "String", "char"], "answer": 2 },
+    { "id": "jv3", "jobId": "java-dev", "text": "What does this print?", "code": "String a = \"hi\";\nString b = new String(\"hi\");\nSystem.out.println(a == b);", "options": ["true", "false", "It does not compile", "It throws an exception"], "answer": 1 },
+    { "id": "jv4", "jobId": "java-dev", "text": "Which collection does not allow duplicate elements?", "options": ["ArrayList", "HashSet", "LinkedList", "Vector"], "answer": 1 },
+    { "id": "jv5", "jobId": "java-dev", "text": "Which keyword stops a method from being overridden?", "options": ["abstract", "final", "volatile", "transient"], "answer": 1 },
+    { "id": "jv6", "jobId": "java-dev", "text": "What is the default value of an int field in a class?", "options": ["0", "null", "-1", "It has no default"], "answer": 0 },
+    { "id": "jv7", "jobId": "java-dev", "text": "A resource used in try-with-resources must implement:", "options": ["AutoCloseable", "Serializable", "Runnable", "Iterable"], "answer": 0 },
+    { "id": "jv8", "jobId": "java-dev", "text": "What does this print?", "code": "List<Integer> l = new ArrayList<>(List.of(1, 2, 3));\nl.remove(1);\nSystem.out.println(l);", "options": ["[2, 3]", "[1, 3]", "[1, 2]", "It throws an exception"], "answer": 1 },
+    { "id": "jv9", "jobId": "java-dev", "text": "Reading index 5 of an array of length 5 throws:", "options": ["NullPointerException", "ArrayIndexOutOfBoundsException", "IllegalArgumentException", "Nothing, it returns 0"], "answer": 1 },
+    { "id": "jv10", "jobId": "java-dev", "text": "Since Java 8, an interface can contain:", "options": ["Only abstract methods", "Default methods with a body", "Instance fields", "Constructors"], "answer": 1 },
+    { "id": "jv11", "jobId": "java-dev", "text": "A HashMap allows:", "options": ["No null keys or values", "One null key and any number of null values", "Many null keys", "Null values only"], "answer": 1 },
+    { "id": "jv12", "jobId": "java-dev", "text": "Which statement starts a new thread that runs task?", "code": "Thread t = new Thread(task);", "options": ["t.run();", "t.start();", "t.execute();", "t.begin();"], "answer": 1 },
+
+    { "id": "py1", "jobId": "python-dev", "text": "What does this print?", "code": "print(len({1, 2, 2, 3}))", "options": ["2", "3", "4", "It raises an error"], "answer": 1 },
+    { "id": "py2", "jobId": "python-dev", "text": "What does this print?", "code": "x = [1, 2, 3]\ny = x\ny.append(4)\nprint(x)", "options": ["[1, 2, 3]", "[1, 2, 3, 4]", "[4]", "It raises an error"], "answer": 1 },
+    { "id": "py3", "jobId": "python-dev", "text": "What does this print?", "code": "print(7 // 2, 7 % 2)", "options": ["3.5 1", "3 1", "3 0", "4 1"], "answer": 1 },
+    { "id": "py4", "jobId": "python-dev", "text": "Which of these types is immutable?", "options": ["list", "dict", "tuple", "set"], "answer": 2 },
+    { "id": "py5", "jobId": "python-dev", "text": "What does this print?", "code": "def f(a, items=[]):\n    items.append(a)\n    return items\n\nf(1)\nprint(f(2))", "options": ["[2]", "[1, 2]", "[1]", "It raises an error"], "answer": 1 },
+    { "id": "py6", "jobId": "python-dev", "text": "What is the value of this expression?", "code": "[i * i for i in range(4)]", "options": ["[1, 4, 9, 16]", "[0, 1, 4, 9]", "[0, 1, 2, 3]", "[0, 2, 4, 6]"], "answer": 1 },
+    { "id": "py7", "jobId": "python-dev", "text": "Which keyword turns a function into a generator?", "options": ["return", "yield", "async", "lambda"], "answer": 1 },
+    { "id": "py8", "jobId": "python-dev", "text": "What does this print?", "code": "print(\"abc\"[::-1])", "options": ["abc", "cba", "a", "It raises an error"], "answer": 1 },
+    { "id": "py9", "jobId": "python-dev", "text": "Which exception does int(\"ten\") raise?", "options": ["TypeError", "ValueError", "KeyError", "SyntaxError"], "answer": 1 },
+    { "id": "py10", "jobId": "python-dev", "text": "What does with open(\"data.txt\") as f: guarantee?", "options": ["The file is created if missing", "The file is closed when the block ends", "The file is read into memory", "The file is locked for other programs"], "answer": 1 },
+    { "id": "py11", "jobId": "python-dev", "text": "What does this print?", "code": "print(bool([]), bool([0]))", "options": ["False False", "False True", "True True", "True False"], "answer": 1 },
+    { "id": "py12", "jobId": "python-dev", "text": "What does this print?", "code": "d = {\"a\": 1}\nprint(d.get(\"b\", 0))", "options": ["None", "0", "1", "It raises KeyError"], "answer": 1 }
+  ]
+}

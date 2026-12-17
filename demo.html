@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlignGrad assessment demo</title>
+<meta name="claude:search" content="A secure online assessment portal for a job site, where students apply for a job and take a timed multiple-choice test. The test runs in full screen and records tab switches, copy and paste, and leaving full screen, then auto-submits after three warnings. An admin page shows scores, an integrity rating and each candidate's activity timeline. Similar to proctored exam or hiring test platforms.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+/* Colours and fonts follow aligngrad.com's own design tokens. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f9f8f6,#0b0f19);--surface:light-dark(#fff,#0f172a);--soft:light-dark(#f1f5f9,#1e293b);
+  --ink:light-dark(#0f172a,#f8fafc);--body:light-dark(#334155,#cbd5e1);--mute:light-dark(#64748b,#94a3b8);
+  --line:light-dark(#cbd5e1,#475569);--edge:light-dark(#0f172a,#e2e8f0);
+  --primary:light-dark(#2563eb,#3b82f6);--on-primary:#fff;--pcont:light-dark(#dbeafe,#1e3a8a);--on-pcont:light-dark(#1e40af,#dbeafe);
+  --ok:light-dark(#047857,#34d399);--okbg:light-dark(#d1fae5,#064e3b);
+  --warnc:light-dark(#92400e,#fcd34d);--warnbg:light-dark(#fef3c7,#78350f);
+  --danger:light-dark(#dc2626,#f87171);--dangerbg:light-dark(#fee2e2,#7f1d1d);
+  --shadow:4px 4px 0 0 var(--edge);--shadow-sm:2px 2px 0 0 var(--edge)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* Recruiter pages use AlignGrad's recruiter teal */
+body.recruiter{--bg:light-dark(#f4f8f6,#0b0f19);--primary:light-dark(#023836,#34d399);--on-primary:light-dark(#fff,#022c22);--pcont:light-dark(#e3f1ee,#064e3b);--on-pcont:light-dark(#03443f,#d1fae5)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--body);font:16px/1.55 "Geist","Inter",system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+h1,h2,h3{font-family:"Inter",system-ui,sans-serif;color:var(--ink);line-height:1.08;margin:0 0 .4em;font-weight:700;letter-spacing:-.02em}
+h1{font-size:clamp(32px,5vw,52px);font-weight:800}
+h2{font-size:clamp(22px,3vw,28px)}
+h3{font-size:18px}
+a{color:var(--primary)}
+b{color:var(--ink)}
+button,input,select,textarea{font:inherit;font-size:16px}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+pre,.scroll{overflow-x:auto}
+code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto;width:100%}
+
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px max(5vw,16px);background:var(--surface);border-bottom:2px solid var(--edge);flex-wrap:wrap}
+.brand{color:var(--ink);text-decoration:none;font:700 21px "Inter",sans-serif;letter-spacing:-.02em;display:flex;align-items:center;gap:8px}
+.brand::before{content:"";width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#2563eb,#1d4ed8);box-shadow:var(--shadow-sm);border:2px solid var(--edge)}
+.brand b{color:var(--primary)}
+.brand .sub{color:var(--mute);font:500 15px "Geist",sans-serif;letter-spacing:0}
+.top-right{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+
+.btn{min-height:44px;padding:10px 20px;border-radius:10px;border:2px solid var(--edge);background:var(--primary);color:var(--on-primary);font-weight:700;box-shadow:var(--shadow);transition:transform .1s,box-shadow .1s}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 0 var(--edge)}
+.btn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 0 var(--edge)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:var(--shadow-sm)}
+.btn.ghost{background:var(--surface);color:var(--ink)}
+.btn.warn{background:var(--danger);color:#fff}
+.link{background:none;border:0;color:var(--primary);font-weight:600;text-decoration:underline;min-height:44px;padding:0 4px}
+
+.panel{background:var(--surface);color:var(--body);border:2px solid var(--edge);border-radius:16px;padding:clamp(18px,3vw,32px);box-shadow:var(--shadow)}
+.mute{color:var(--mute)}
+label{display:block;font-weight:600;color:var(--ink);margin:14px 0 6px}
+input,select,textarea{width:100%;min-height:44px;padding:10px 12px;border-radius:10px;border:2px solid var(--line);background:var(--surface);color:var(--ink)}
+input:focus,select:focus,textarea:focus{border-color:var(--primary);outline:none;box-shadow:0 0 0 3px var(--pcont)}
+textarea{min-height:80px;resize:vertical}
+.err{color:var(--danger);font-weight:600;min-height:1.5em;margin:10px 0 0}
+.small{font-size:14px}
+
+/* landing */
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+.hero h1 b{color:var(--primary)}
+.jobs{display:grid;gap:12px;margin-top:22px}
+.job{display:flex;gap:14px;align-items:center;text-align:left;width:100%;background:var(--surface);color:var(--body);border:2px solid var(--edge);border-radius:14px;padding:14px 16px;min-height:44px;box-shadow:var(--shadow-sm)}
+.job[aria-pressed=true]{background:var(--pcont);box-shadow:var(--shadow);border-color:var(--primary)}
+.job .ic{flex:none;width:46px;height:46px;border-radius:12px;background:var(--primary);color:var(--on-primary);display:grid;place-items:center;font:700 15px "Inter",sans-serif;border:2px solid var(--edge)}
+.job .t{font:700 18px "Inter",sans-serif;color:var(--ink);display:block}
+.job .c{color:var(--mute);font-size:15px}
+.guards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;margin-top:8px}
+.guards div{background:var(--surface);border:2px solid var(--edge);border-radius:14px;padding:18px;box-shadow:var(--shadow-sm)}
+.guards b{display:block;color:var(--ink);font:700 17px "Inter",sans-serif;margin-bottom:4px}
+.guards span{color:var(--body);font-size:15px}
+
+/* rules */
+.rules{list-style:none;padding:0;margin:16px 0;display:grid;gap:10px}
+.rules li{padding:12px 14px;border-radius:10px;background:var(--soft);border:1.5px solid var(--line)}
+.rules b{display:block}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:400;color:var(--body);margin:18px 0}
+.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;accent-color:var(--primary)}
+
+/* test */
+.test{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:24px;padding:24px max(4vw,16px);max-width:1240px;margin:0 auto;width:100%;user-select:none;-webkit-user-select:none}
+.timer{font:700 22px "JetBrains Mono",monospace;padding:6px 14px;border-radius:10px;background:var(--ink);color:var(--surface);min-width:96px;text-align:center;border:2px solid var(--edge)}
+.timer.low{background:var(--danger);color:#fff}
+.strikes{display:flex;gap:6px;align-items:center;color:var(--mute);font-size:14px;margin:0}
+.strikes i{width:14px;height:14px;border-radius:50%;border:2px solid var(--mute);display:inline-block}
+.strikes i.hit{background:var(--danger);border-color:var(--danger)}
+.qhead{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--mute);font-size:15px;margin-bottom:10px;flex-wrap:wrap}
+.qtext{font:600 clamp(19px,2.4vw,23px)/1.35 "Inter",sans-serif;color:var(--ink);margin:0 0 14px}
+.panel pre{background:#0f172a;color:#e2e8f0;padding:14px 16px;border-radius:10px;margin:0 0 16px;line-height:1.5;border:2px solid var(--edge)}
+.opts{display:grid;gap:10px;margin:0;padding:0;border:0}
+.opt{display:flex;gap:12px;align-items:center;margin:0;font-weight:500;color:var(--ink);padding:14px 16px;border-radius:12px;border:2px solid var(--line);background:var(--surface);cursor:pointer;min-height:52px}
+.opt:hover{border-color:var(--primary)}
+.opt input{width:20px;height:20px;min-height:0;flex:none;accent-color:var(--primary)}
+.opt:has(input:checked){border-color:var(--edge);background:var(--pcont);box-shadow:var(--shadow-sm)}
+.nav{display:flex;justify-content:space-between;gap:12px;margin-top:20px;flex-wrap:wrap}
+.save{font-size:14px;color:var(--mute);min-height:1.4em;margin-top:10px}
+.side h3{font-size:16px;color:var(--mute);font-weight:600}
+.pal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.pal button{min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--surface);color:var(--ink);font-weight:700}
+.pal button.done{background:var(--primary);color:var(--on-primary);border-color:var(--edge)}
+.pal button.cur{border-color:var(--edge);box-shadow:var(--shadow-sm)}
+.side .btn{width:100%}
+.legend{font-size:14px;color:var(--mute);margin:0 0 16px}
+
+/* overlay + toast */
+.overlay{position:fixed;inset:0;background:rgba(15,23,42,.72);display:grid;place-items:center;padding:16px;z-index:10}
+.overlay[hidden]{display:none}
+.overlay .panel{max-width:520px;width:100%;box-shadow:8px 8px 0 0 var(--edge)}
+.overlay h2{color:var(--danger)}
+.overlay.calm h2{color:var(--ink)}
+.overlay .row{display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--surface);font-weight:600;padding:10px 18px;border-radius:10px;border:2px solid var(--edge);opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:calc(100% - 32px)}
+.toast.show{opacity:1}
+
+/* done */
+.done-mark{width:72px;height:72px;border-radius:50%;background:var(--okbg);color:var(--ok);display:grid;place-items:center;font-size:38px;font-weight:700;margin-bottom:18px;border:2px solid var(--edge)}
+.done-mark.bad{background:var(--dangerbg);color:var(--danger)}
+
+/* admin */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:14px;margin:18px 0 24px}
+.stats div{background:var(--surface);border:2px solid var(--edge);border-radius:14px;padding:16px;box-shadow:var(--shadow-sm)}
+.stats b{display:block;font:800 36px/1.1 "Inter",sans-serif;color:var(--ink)}
+.stats span{color:var(--mute);font-size:14px}
+.stats div.hot b{color:var(--danger)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:12px 10px;border-bottom:1.5px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--soft)}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:14px;font-weight:700;border:1.5px solid currentColor}
+.pill.High{background:var(--okbg);color:var(--ok)}
+.pill.Medium{background:var(--warnbg);color:var(--warnc)}
+.pill.Low{background:var(--dangerbg);color:var(--danger)}
+.detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:20px}
+.tl{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.tl li{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;font-size:15px}
+.tl time{color:var(--mute);font-family:"JetBrains Mono",monospace;font-size:13px;padding-top:2px}
+.tl .major{color:var(--danger);font-weight:700}
+.ans{list-style:none;padding:0;margin:0;display:grid;gap:10px;font-size:15px}
+.ans li{padding:10px 12px;border-radius:10px;background:var(--soft);border-left:5px solid var(--ok)}
+.ans li.no{border-left-color:var(--danger)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.demo-note{font-size:14px;color:var(--mute);margin-top:16px}
+
+@media(max-width:820px){.hero,.test,.detail,.cols{grid-template-columns:minmax(0,1fr)}.pal{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1.5px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);font-size:13px}.pal{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#" id="home-link"><span>Align<b>Grad</b></span><span class="sub">Assessment</span></a>
+  <div class="top-right" id="top-right"></div>
+</header>
+<main id="app"><p class="band">Loading…</p></main>
+<div id="overlay" class="overlay" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script>
+// AlignGrad Assessment core: all test rules live here.
+// The Node server uses it (server.js), and so does the in-browser demo.
+// Correct answers never leave this module, except in admin results.
+(function (root) {
+  'use strict';
+
+  const MAX_STRIKES = 3;        // serious violations before auto-submit
+  const GRACE_MS = 5000;        // network slack after the timer ends
+  const MAJOR = new Set(['left_test', 'fullscreen_exit']);
+  const EVENTS = new Set(['left_test', 'returned', 'fullscreen_exit', 'fullscreen_unsupported',
+    'copy', 'cut', 'paste', 'right_click', 'blocked_key', 'resumed', 'devtools_suspected']);
+
+  class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+  const fail = (s, m) => { throw new HttpError(s, m); };
+
+  function uid() {
+    const c = globalThis.crypto;
+    if (c && c.randomUUID) return c.randomUUID();
+    if (c && c.getRandomValues) return Array.from(c.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+    return Math.random().toString(36).slice(2) + Date.now().toString(36);
+  }
+
+  function shuffle(list) {
+    const a = list.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  const str = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
+
+  function create(db, save, now) {
+    now = now || (() => Date.now());
+
+    const findJob = id => db.jobs.find(j => j.id === id) || fail(404, 'Job not found.');
+    const findQ = id => db.questions.find(q => q.id === id);
+    const strikes = a => a.events.filter(e => MAJOR.has(e.type)).length;
+    const minors = a => a.events.filter(e => !MAJOR.has(e.type) && e.type !== 'returned' && e.type !== 'resumed').length;
+    const publicJob = j => ({ id: j.id, title: j.title, company: j.company, skill: j.skill, minutes: j.minutes, count: j.count });
+
+    function log(a, type, detail) {
+      a.events.push({ t: now(), type, detail: detail ? str(detail, 200) : undefined });
+    }
+
+    function finish(a, reason) {
+      if (a.status === 'submitted') return;
+      a.status = 'submitted';
+      a.submittedAt = Math.min(now(), a.deadline);
+      a.endReason = reason;
+      a.score = a.questionIds.reduce((s, id) => { const q = findQ(id); return s + (q && a.answers[id] === q.answer ? 1 : 0); }, 0);
+      a.total = a.questionIds.length;
+      a.clientId = null;
+      save();
+    }
+
+    function expire(a) {
+      if (a.status === 'in_progress' && now() > a.deadline + GRACE_MS) finish(a, 'time_up');
+    }
+
+    function byToken(token) {
+      const a = db.attempts.find(x => x.token === token) || fail(404, 'This assessment link is not valid.');
+      expire(a);
+      return a;
+    }
+
+    // An attempt that can still take answers, from the newest window only.
+    function live(token, clientId) {
+      const a = byToken(token);
+      if (a.status !== 'in_progress') fail(409, a.endReason === 'time_up' ? 'Time is up. Your answers were submitted.' : 'This assessment is closed.');
+      if (a.clientId !== clientId) fail(409, 'This assessment was opened in another window or tab. Only one window can be used.');
+      return a;
+    }
+
+    function integrity(a) {
+      if (a.status === 'ready') return null;
+      const s = strikes(a);
+      if (a.endReason === 'too_many_violations' || s >= MAX_STRIKES) return 'Low';
+      if (s > 0 || minors(a) > 3) return 'Medium';
+      return 'High';
+    }
+
+    function createAttempt(b) {
+      const name = str(b.name, 80);
+      const email = str(b.email, 120).toLowerCase();
+      if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fail(400, 'Enter your name and a valid email address.');
+      const job = findJob(b.jobId);
+      const existing = db.attempts.find(a => a.email === email && a.jobId === job.id);
+      if (existing) return { token: existing.token, existing: true };
+      const pool = db.questions.filter(q => q.jobId === job.id);
+      if (pool.length < job.count) fail(500, 'The question bank for this job is too small.');
+      const a = {
+        token: uid(), name, email, jobId: job.id, applicationId: str(b.applicationId, 80) || null,
+        createdAt: now(), status: 'ready', clientId: null,
+        questionIds: shuffle(pool).slice(0, job.count).map(q => q.id),
+        optionOrder: {}, answers: {}, events: []
+      };
+      a.questionIds.forEach(id => { a.optionOrder[id] = shuffle(findQ(id).options.map((_, i) => i)); });
+      db.attempts.push(a);
+      save();
+      return { token: a.token, existing: false };
+    }
+
+    const routes = {
+      jobs: () => db.jobs.map(j => Object.assign(publicJob(j), { bank: db.questions.filter(q => q.jobId === j.id).length })),
+
+      // Self-service apply, for the demo. In production AlignGrad calls handoff instead.
+      apply: (b, auth) => { if (!auth.selfApply) fail(403, 'Please apply through AlignGrad.'); return createAttempt(b); },
+
+      // Called server-to-server by AlignGrad when a student clicks Apply.
+      handoff: (b, auth) => { if (!auth.partner) fail(401, 'Invalid API key.'); return createAttempt(b); },
+
+      session: b => {
+        const a = byToken(b.token);
+        return { name: a.name, job: publicJob(findJob(a.jobId)), status: a.status, endReason: a.endReason || null, maxStrikes: MAX_STRIKES };
+      },
+
+      start: b => {
+        const a = byToken(b.token);
+        if (a.status === 'submitted') fail(409, 'You have already completed this assessment.');
+        const job = findJob(a.jobId);
+        if (a.status === 'ready') {
+          a.status = 'in_progress';
+          a.startedAt = now();
+          a.deadline = now() + job.minutes * 60000;
+        } else {
+          log(a, 'resumed', 'Test reopened (refresh or new window)');
+        }
+        a.clientId = uid();
+        save();
+        return {
+          clientId: a.clientId, deadline: a.deadline, serverNow: now(),
+          strikes: strikes(a), maxStrikes: MAX_STRIKES, answers: a.answers,
+          questions: a.questionIds.map(id => {
+            const q = findQ(id);
+            return { id: q.id, text: q.text, code: q.code || null, options: a.optionOrder[id].map(i => ({ i, text: q.options[i] })) };
+          })
+        };
+      },
+
+      answer: b => {
+        const a = live(b.token, b.clientId);
+        if (!a.questionIds.includes(b.qid)) fail(400, 'Unknown question.');
+        const choice = Number(b.choice);
+        if (!Number.isInteger(choice) || choice < 0 || choice >= findQ(b.qid).options.length) fail(400, 'Invalid answer.');
+        a.answers[b.qid] = choice;
+        save();
+        return { saved: Object.keys(a.answers).length };
+      },
+
+      event: b => {
+        if (!EVENTS.has(b.type)) fail(400, 'Unknown event.');
+        const a = live(b.token, b.clientId);
+        log(a, b.type, b.detail);
+        const s = strikes(a);
+        if (s >= MAX_STRIKES) { finish(a, 'too_many_violations'); return { strikes: s, maxStrikes: MAX_STRIKES, terminated: true }; }
+        save();
+        return { strikes: s, maxStrikes: MAX_STRIKES, terminated: false };
+      },
+
+      submit: b => {
+        const a = live(b.token, b.clientId);
+        finish(a, b.reason === 'time_up' ? 'time_up' : 'submitted');
+        return { ok: true };
+      },
+
+      'admin/check': (b, auth) => { if (!auth.admin) fail(401, 'Wrong admin password.'); return { ok: true }; },
+
+      'admin/results': (b, auth) => {
+        if (!auth.admin) fail(401, 'Wrong admin password.');
+        db.attempts.forEach(expire);
+        return db.attempts.slice().sort((x, y) => y.createdAt - x.createdAt).map(a => {
+          const job = db.jobs.find(j => j.id === a.jobId);
+          return {
+            token: a.token, name: a.name, email: a.email, applicationId: a.applicationId,
+            job: job ? job.title : a.jobId, status: a.status, endReason: a.endReason || null,
+            score: a.score == null ? null : a.score, total: a.total || a.questionIds.length,
+            createdAt: a.createdAt, startedAt: a.startedAt || null, submittedAt: a.submittedAt || null,
+            strikes: strikes(a), minors: minors(a), integrity: integrity(a), events: a.events,
+            questions: a.questionIds.map(id => {
+              const q = findQ(id) || { text: '(deleted question)', options: [], answer: -1 };
+              const given = a.answers[id];
+              return { text: q.text, given: given == null ? null : q.options[given], correct: q.options[q.answer], ok: given === q.answer };
+            })
+          };
+        });
+      },
+
+      'admin/question': (b, auth) => {
+        if (!auth.admin) fail(401, 'Wrong admin password.');
+        const job = findJob(b.jobId);
+        const text = str(b.text, 500);
+        const options = (Array.isArray(b.options) ? b.options : []).map(o => str(o, 200)).filter(Boolean);
+        const answer = Number(b.answer);
+        if (!text) fail(400, 'Write the question.');
+        if (options.length < 2) fail(400, 'Give at least two options.');
+        if (!Number.isInteger(answer) || answer < 0 || answer >= options.length) fail(400, 'Choose which option is correct.');
+        const q = { id: uid(), jobId: job.id, text, code: str(b.code, 1500) || undefined, options, answer };
+        db.questions.push(q);
+        save();
+        return { ok: true, bank: db.questions.filter(x => x.jobId === job.id).length };
+      }
+    };
+
+    // route name, request body, auth = { admin, partner, selfApply }
+    function handle(route, body, auth) {
+      const fn = Object.prototype.hasOwnProperty.call(routes, route) ? routes[route] : null;
+      if (!fn) fail(404, 'Not found.');
+      return fn(body || {}, auth || {});
+    }
+
+    return { handle };
+  }
+
+  const api = { create, HttpError, MAX_STRIKES };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.AssessCore = api;
+})(typeof self !== 'undefined' ? self : this);
+
+</script>
+<script>
+var SEED = {"jobs":[{"id":"data-analyst","title":"Data Analyst","company":"Northwind Analytics","skill":"Data analytics","minutes":10,"count":8},{"id":"java-dev","title":"Java Developer","company":"Brightpath Software","skill":"Java","minutes":10,"count":8},{"id":"python-dev","title":"Python Developer","company":"Tidewater Labs","skill":"Python","minutes":10,"count":8}],"questions":[{"id":"da1","jobId":"data-analyst","text":"Which SQL clause filters groups after aggregation?","options":["WHERE","HAVING","GROUP BY","ORDER BY"],"answer":1},{"id":"da2","jobId":"data-analyst","text":"What is the median of 3, 7, 9, 15, 21?","options":["7","9","11","15"],"answer":1},{"id":"da3","jobId":"data-analyst","text":"Which chart best shows how monthly sales changed over two years?","options":["Pie chart","Line chart","Scatter plot","Histogram"],"answer":1},{"id":"da4","jobId":"data-analyst","text":"Which Excel function finds a value in the first column of a range and returns a value from another column in the same row?","options":["VLOOKUP","SUMIF","COUNTA","CONCAT"],"answer":0},{"id":"da5","jobId":"data-analyst","text":"What does this query return?","code":"SELECT COUNT(*)\nFROM orders\nWHERE amount > 100;","options":["The total of all amounts over 100","The number of orders with an amount over 100","The largest amount in orders","Every order with an amount over 100"],"answer":1},{"id":"da6","jobId":"data-analyst","text":"Which of these measures how spread out the data is?","options":["Mean","Mode","Standard deviation","Median"],"answer":2},{"id":"da7","jobId":"data-analyst","text":"In customers LEFT JOIN orders, what happens to a customer with no orders?","options":["The customer is left out","The customer appears with NULL in the order columns","The query fails","The order columns show 0"],"answer":1},{"id":"da8","jobId":"data-analyst","text":"A correlation coefficient of -0.9 means:","options":["No relationship","A weak positive relationship","A strong negative linear relationship","One variable causes the other"],"answer":2},{"id":"da9","jobId":"data-analyst","text":"What does this pandas code return?","code":"df.groupby('region')['sales'].sum()","options":["The total sales for each region","The number of rows for each region","The overall total of sales","The sales column sorted by region"],"answer":0},{"id":"da10","jobId":"data-analyst","text":"Which of these is a categorical variable?","options":["Age in years","City of residence","Monthly income","Temperature"],"answer":1},{"id":"da11","jobId":"data-analyst","text":"With the IQR rule, a value is an outlier when it is above:","options":["Q3 + 1.5 × IQR","The mean + 1 × IQR","Q2 + IQR","The maximum value"],"answer":0},{"id":"da12","jobId":"data-analyst","text":"Which SQL keyword removes duplicate rows from a result?","options":["UNIQUE","DISTINCT","DELETE","LIMIT"],"answer":1},{"id":"jv1","jobId":"java-dev","text":"What does this print?","code":"int x = 5;\nSystem.out.println(x++ + ++x);","options":["10","11","12","13"],"answer":2},{"id":"jv2","jobId":"java-dev","text":"Which of these is not a primitive type in Java?","options":["int","boolean","String","char"],"answer":2},{"id":"jv3","jobId":"java-dev","text":"What does this print?","code":"String a = \"hi\";\nString b = new String(\"hi\");\nSystem.out.println(a == b);","options":["true","false","It does not compile","It throws an exception"],"answer":1},{"id":"jv4","jobId":"java-dev","text":"Which collection does not allow duplicate elements?","options":["ArrayList","HashSet","LinkedList","Vector"],"answer":1},{"id":"jv5","jobId":"java-dev","text":"Which keyword stops a method from being overridden?","options":["abstract","final","volatile","transient"],"answer":1},{"id":"jv6","jobId":"java-dev","text":"What is the default value of an int field in a class?","options":["0","null","-1","It has no default"],"answer":0},{"id":"jv7","jobId":"java-dev","text":"A resource used in try-with-resources must implement:","options":["AutoCloseable","Serializable","Runnable","Iterable"],"answer":0},{"id":"jv8","jobId":"java-dev","text":"What does this print?","code":"List<Integer> l = new ArrayList<>(List.of(1, 2, 3));\nl.remove(1);\nSystem.out.println(l);","options":["[2, 3]","[1, 3]","[1, 2]","It throws an exception"],"answer":1},{"id":"jv9","jobId":"java-dev","text":"Reading index 5 of an array of length 5 throws:","options":["NullPointerException","ArrayIndexOutOfBoundsException","IllegalArgumentException","Nothing, it returns 0"],"answer":1},{"id":"jv10","jobId":"java-dev","text":"Since Java 8, an interface can contain:","options":["Only abstract methods","Default methods with a body","Instance fields","Constructors"],"answer":1},{"id":"jv11","jobId":"java-dev","text":"A HashMap allows:","options":["No null keys or values","One null key and any number of null values","Many null keys","Null values only"],"answer":1},{"id":"jv12","jobId":"java-dev","text":"Which statement starts a new thread that runs task?","code":"Thread t = new Thread(task);","options":["t.run();","t.start();","t.execute();","t.begin();"],"answer":1},{"id":"py1","jobId":"python-dev","text":"What does this print?","code":"print(len({1, 2, 2, 3}))","options":["2","3","4","It raises an error"],"answer":1},{"id":"py2","jobId":"python-dev","text":"What does this print?","code":"x = [1, 2, 3]\ny = x\ny.append(4)\nprint(x)","options":["[1, 2, 3]","[1, 2, 3, 4]","[4]","It raises an error"],"answer":1},{"id":"py3","jobId":"python-dev","text":"What does this print?","code":"print(7 // 2, 7 % 2)","options":["3.5 1","3 1","3 0","4 1"],"answer":1},{"id":"py4","jobId":"python-dev","text":"Which of these types is immutable?","options":["list","dict","tuple","set"],"answer":2},{"id":"py5","jobId":"python-dev","text":"What does this print?","code":"def f(a, items=[]):\n    items.append(a)\n    return items\n\nf(1)\nprint(f(2))","options":["[2]","[1, 2]","[1]","It raises an error"],"answer":1},{"id":"py6","jobId":"python-dev","text":"What is the value of this expression?","code":"[i * i for i in range(4)]","options":["[1, 4, 9, 16]","[0, 1, 4, 9]","[0, 1, 2, 3]","[0, 2, 4, 6]"],"answer":1},{"id":"py7","jobId":"python-dev","text":"Which keyword turns a function into a generator?","options":["return","yield","async","lambda"],"answer":1},{"id":"py8","jobId":"python-dev","text":"What does this print?","code":"print(\"abc\"[::-1])","options":["abc","cba","a","It raises an error"],"answer":1},{"id":"py9","jobId":"python-dev","text":"Which exception does int(\"ten\") raise?","options":["TypeError","ValueError","KeyError","SyntaxError"],"answer":1},{"id":"py10","jobId":"python-dev","text":"What does with open(\"data.txt\") as f: guarantee?","options":["The file is created if missing","The file is closed when the block ends","The file is read into memory","The file is locked for other programs"],"answer":1},{"id":"py11","jobId":"python-dev","text":"What does this print?","code":"print(bool([]), bool([0]))","options":["False False","False True","True True","True False"],"answer":1},{"id":"py12","jobId":"python-dev","text":"What does this print?","code":"d = {\"a\": 1}\nprint(d.get(\"b\", 0))","options":["None","0","1","It raises KeyError"],"answer":1}]};
+
+(function () {
+  var KEY = 'ag-demo-db-v1';
+  var db;
+  try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; }
+  if (!db || !db.jobs) db = { jobs: SEED.jobs, questions: SEED.questions, attempts: [] };
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* demo still works without storage */ } }
+  var core = AssessCore.create(db, save);
+  window.DEMO_API = function (route, body, admin) {
+    return new Promise(function (resolve, reject) {
+      setTimeout(function () {
+        try {
+          var auth = { admin: admin === 'demo', partner: false, selfApply: true };
+          resolve(JSON.parse(JSON.stringify(core.handle(route, JSON.parse(JSON.stringify(body)), auth))));
+        } catch (e) { reject(e); }
+      }, 60);
+    });
+  };
+})();
+</script>
+<script>
+// AlignGrad Assessment: candidate test screen, proctoring and admin view.
+{
+  const DEMO = typeof window.DEMO_API === 'function';
+  const $ = id => document.getElementById(id);
+  const app = $('app');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const store = {
+    get: k => { try { return sessionStorage.getItem(k); } catch { return null; } },
+    set: (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch { /* storage blocked */ } }
+  };
+
+  async function api(route, body, admin) {
+    if (DEMO) return window.DEMO_API(route, body || {}, admin);
+    const headers = { 'content-type': 'application/json' };
+    if (admin) headers['x-admin-password'] = admin;
+    const r = await fetch('/api/' + route, { method: 'POST', headers, body: JSON.stringify(body || {}) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(d.error || 'Something went wrong. Please try again.'); e.status = r.status; throw e; }
+    return d;
+  }
+
+  const S = { token: store.get('ag-token'), adminPw: store.get('ag-admin') };
+  let T = null; // the running test
+  const guard = { on: false, away: false, awayAt: 0, blurTimer: 0 };
+
+  const setTop = html => { $('top-right').innerHTML = html; };
+  const fmtClock = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  const initials = s => { const w = String(s).split(/\s+/); return (w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase(); };
+
+  let toastTimer = 0;
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+
+  function showOverlay(html, calm) {
+    const o = $('overlay');
+    o.innerHTML = html;
+    o.classList.toggle('calm', !!calm);
+    o.hidden = false;
+  }
+  function hideOverlay() { $('overlay').hidden = true; $('overlay').innerHTML = ''; }
+
+  function fatal(msg) {
+    setTop('');
+    app.innerHTML = `<section class="band"><div class="panel" style="max-width:640px;margin:0 auto"><h2>Something is not right</h2><p>${esc(msg)}</p><button class="btn" id="f-home">Back to jobs</button></div></section>`;
+    $('f-home').onclick = () => { S.token = null; store.set('ag-token', null); home(); };
+  }
+
+  // ---------- landing: stands in for AlignGrad's Apply button ----------
+  const GUARDS = [
+    ['Full screen only', 'Leaving full screen counts as a warning and the test asks to go back.'],
+    ['Tab and window checks', 'Switching tabs or apps is recorded. The third warning submits the test.'],
+    ['No copy or paste', 'Copy, paste, right-click and developer shortcuts are blocked and logged.'],
+    ['Shuffled questions', 'Each candidate gets different questions from a bank, with options in a new order.'],
+    ['Server-side timer', 'The clock runs on the server, so changing the computer’s time does nothing.'],
+    ['One attempt, one window', 'One attempt per job, and only the newest window can answer.']
+  ];
+
+  async function home() {
+    document.body.classList.remove('recruiter');
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    setTop('');
+    let jobs;
+    try { jobs = await api('jobs'); } catch (e) { return fatal(e.message); }
+    let pick = jobs[0] && jobs[0].id;
+    app.innerHTML = `
+      <section class="band hero">
+        <div>
+          <h1>Apply, then <b>prove your skills</b> in one short test</h1>
+          <p class="mute">Choose a job and enter your details. The assessment runs in full screen and checks for tab switching, copying and pasting.</p>
+          <div class="jobs" id="jobs">${jobs.map(j => `
+            <button type="button" class="job" data-id="${esc(j.id)}" aria-pressed="${j.id === pick}">
+              <span class="ic">${esc(initials(j.skill))}</span>
+              <span><span class="t">${esc(j.title)}</span><span class="c">${esc(j.company)} · ${j.count} questions · ${j.minutes} min</span></span>
+            </button>`).join('')}</div>
+          <p class="demo-note">Sample jobs. On the live site, students arrive here straight from the Apply button on AlignGrad.</p>
+        </div>
+        <form class="panel" id="apply-form" novalidate>
+          <h2>Start your assessment</h2>
+          <p class="mute">You get one attempt for each job.</p>
+          <label for="ap-name">Full name</label>
+          <input id="ap-name" name="name" autocomplete="name" required>
+          <label for="ap-email">Email</label>
+          <input id="ap-email" name="email" type="email" autocomplete="email" required>
+          <p class="err" id="ap-err"></p>
+          <button class="btn" id="ap-go" style="width:100%">Apply and continue</button>
+          <p class="mute small" style="margin:12px 0 0">Recruiter? <button type="button" class="link" id="to-admin">Open the results page</button></p>
+        </form>
+      </section>
+      <section class="band">
+        <h2>How the test stays fair</h2>
+        <div class="guards">${GUARDS.map(([b, s]) => `<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('')}</div>
+      </section>`;
+
+    $('jobs').querySelectorAll('.job').forEach(btn => btn.onclick = () => {
+      pick = btn.dataset.id;
+      $('jobs').querySelectorAll('.job').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    });
+    $('to-admin').onclick = () => admin();
+    $('apply-form').onsubmit = async e => {
+      e.preventDefault();
+      $('ap-go').disabled = true;
+      $('ap-err').textContent = '';
+      try {
+        const r = await api('apply', { name: $('ap-name').value, email: $('ap-email').value, jobId: pick });
+        S.token = r.token;
+        store.set('ag-token', r.token);
+        rules();
+      } catch (err) {
+        $('ap-err').textContent = err.message;
+        $('ap-go').disabled = false;
+      }
+    };
+  }
+
+  // ---------- rules and consent ----------
+  async function rules() {
+    document.body.classList.remove('recruiter');
+    setTop('');
+    let s;
+    try { s = await api('session', { token: S.token }); } catch (e) { return fatal(e.message); }
+    if (s.status === 'submitted') return done(s.endReason, 'You have already completed this assessment.');
+    const resume = s.status === 'in_progress';
+    app.innerHTML = `
+      <section class="band"><div class="panel" style="max-width:780px;margin:0 auto">
+        <p class="mute" style="margin:0">${esc(s.job.company)}</p>
+        <h1 style="font-size:clamp(28px,4vw,40px);font-weight:600">${esc(s.job.title)} assessment</h1>
+        <p>Hi ${esc(s.name)}. ${resume
+          ? '<b>Your test is already running.</b> The timer did not stop, so go back in now.'
+          : `You have <b>${s.job.minutes} minutes</b> for <b>${s.job.count} questions</b>. The timer starts when you press Start and cannot be paused.`}</p>
+        <ul class="rules">
+          <li><b>Stay in full screen.</b>Leaving full screen is recorded as a warning.</li>
+          <li><b>Do not switch tabs, windows or apps.</b>Each time you leave is a warning. On warning ${s.maxStrikes}, the test is submitted automatically.</li>
+          <li><b>Copy, paste and right-click are turned off.</b>Every attempt is recorded for the recruiter.</li>
+          <li><b>Your answers save as you go.</b>The test submits itself when the time runs out.</li>
+          <li><b>Use one window.</b>Refreshing does not pause the timer, and opening the test elsewhere closes this window.</li>
+        </ul>
+        <label class="check" for="agree"><input type="checkbox" id="agree"><span>I will take this test on my own, without other tabs, apps, notes or help from anyone.</span></label>
+        <p class="err" id="st-err"></p>
+        <button class="btn" id="start" disabled>${resume ? 'Return to the test' : 'Start in full screen'}</button>
+      </div></section>`;
+    $('agree').onchange = () => { $('start').disabled = !$('agree').checked; };
+    $('start').onclick = async () => {
+      $('start').disabled = true;
+      const fs = enterFs(); // must start inside the click
+      try {
+        const d = await api('start', { token: S.token });
+        startTest(d, await fs);
+      } catch (e) {
+        exitFs();
+        $('st-err').textContent = e.message;
+        $('start').disabled = false;
+      }
+    };
+  }
+
+  async function enterFs() {
+    const el = document.documentElement;
+    if (!el.requestFullscreen) return false;
+    try { await el.requestFullscreen({ navigationUI: 'hide' }); return true; } catch { return false; }
+  }
+  function exitFs() { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); }
+
+  // ---------- the test ----------
+  function startTest(d, fsOk) {
+    T = {
+      q: d.questions, ans: Object.assign({}, d.answers), idx: 0, clientId: d.clientId,
+      deadline: d.deadline, offset: d.serverNow - Date.now(),
+      strikes: d.strikes, max: d.maxStrikes, fsOk, fsActive: !!document.fullscreenElement, ended: false, timer: 0
+    };
+    const firstOpen = T.q.findIndex(q => !(q.id in T.ans));
+    T.idx = firstOpen < 0 ? 0 : firstOpen;
+    guard.on = true;
+    guard.away = false;
+    setTop(`<span class="strikes" id="strikes" aria-label="Warnings"></span><span class="timer" id="timer" aria-label="Time left">--:--</span>`);
+    app.innerHTML = `
+      <div class="test">
+        <section class="panel" id="qpanel" aria-live="polite"></section>
+        <aside class="side">
+          <h3>Questions</h3>
+          <div class="pal" id="pal"></div>
+          <p class="legend">Filled squares are answered.</p>
+          <button class="btn warn" id="finish">Submit test</button>
+        </aside>
+      </div>`;
+    $('finish').onclick = confirmSubmit;
+    renderQ();
+    renderStrikes();
+    tick();
+    T.timer = setInterval(tick, 250);
+    if (!fsOk) {
+      report('fullscreen_unsupported', 'Browser refused full screen');
+      toast('Full screen is not available here. Stay on this page until you submit.');
+    }
+  }
+
+  function renderQ() {
+    const q = T.q[T.idx], n = T.q.length;
+    const answered = Object.keys(T.ans).length;
+    $('qpanel').innerHTML = `
+      <div class="qhead"><span>Question ${T.idx + 1} of ${n}</span><span id="count">${answered} of ${n} answered</span></div>
+      <p class="qtext" id="qtext">${esc(q.text)}</p>
+      ${q.code ? `<pre><code>${esc(q.code)}</code></pre>` : ''}
+      <fieldset class="opts" aria-labelledby="qtext">${q.options.map((o, k) => `
+        <label class="opt" for="opt-${k}"><input type="radio" name="opt" id="opt-${k}" value="${o.i}" ${T.ans[q.id] === o.i ? 'checked' : ''}><span>${esc(o.text)}</span></label>`).join('')}
+      </fieldset>
+      <p class="save" id="save"></p>
+      <div class="nav">
+        <button class="btn ghost" id="prev" ${T.idx ? '' : 'disabled'}>Previous</button>
+        <button class="btn" id="next">${T.idx < n - 1 ? 'Next' : 'Review and submit'}</button>
+      </div>`;
+    $('qpanel').querySelectorAll('input[name=opt]').forEach(r => { r.onchange = () => choose(q.id, Number(r.value)); });
+    $('prev').onclick = () => go(T.idx - 1);
+    $('next').onclick = () => (T.idx < n - 1 ? go(T.idx + 1) : confirmSubmit());
+    renderPalette();
+  }
+
+  function renderPalette() {
+    $('pal').innerHTML = T.q.map((x, k) => {
+      const done = x.id in T.ans;
+      return `<button type="button" class="${done ? 'done' : ''} ${k === T.idx ? 'cur' : ''}" data-k="${k}" aria-label="Question ${k + 1}${done ? ', answered' : ''}">${k + 1}</button>`;
+    }).join('');
+    $('pal').querySelectorAll('button').forEach(b => { b.onclick = () => go(Number(b.dataset.k)); });
+    const c = $('count');
+    if (c) c.textContent = `${Object.keys(T.ans).length} of ${T.q.length} answered`;
+  }
+
+  function go(i) { if (i >= 0 && i < T.q.length) { T.idx = i; renderQ(); } }
+
+  function choose(qid, choice) {
+    T.ans[qid] = choice;
+    renderPalette();
+    saveAnswer(qid, 0);
+  }
+
+  async function saveAnswer(qid, tries) {
+    const choice = T.ans[qid];
+    const msg = t => { const el = $('save'); if (el && T.q[T.idx].id === qid) el.textContent = t; };
+    msg('Saving…');
+    try {
+      await api('answer', { token: S.token, clientId: T.clientId, qid, choice });
+      if (T.ans[qid] === choice) msg('Saved');
+    } catch (e) {
+      if (e.status === 409) return closed(e.message);
+      if (tries < 3) { msg('Not saved yet. Trying again…'); setTimeout(() => !T.ended && saveAnswer(qid, tries + 1), 1500); }
+      else msg('Could not save. Check your internet connection.');
+    }
+  }
+
+  function tick() {
+    if (!T || T.ended) return;
+    const left = T.deadline - (Date.now() + T.offset);
+    const s = Math.max(0, Math.ceil(left / 1000));
+    const el = $('timer');
+    if (el) { el.textContent = fmtClock(s); el.classList.toggle('low', s <= 60); }
+    if (left <= 0) submit('time_up');
+  }
+
+  function renderStrikes() {
+    if (!T) return;
+    const dots = Array.from({ length: T.max }, (_, i) => `<i class="${i < T.strikes ? 'hit' : ''}"></i>`).join('');
+    const label = `${T.strikes} of ${T.max} warnings`;
+    ['strikes', 'wstrikes'].forEach(id => { const el = $(id); if (el) el.innerHTML = dots + ' ' + label; });
+  }
+
+  function confirmSubmit() {
+    const left = T.q.length - Object.keys(T.ans).length;
+    showOverlay(`
+      <div class="panel" role="dialog" aria-modal="true" aria-labelledby="c-t">
+        <h2 id="c-t">Submit your test?</h2>
+        <p>${left ? `You have <b>${left} unanswered question${left > 1 ? 's' : ''}</b>.` : 'You have answered every question.'} You cannot change your answers after you submit.</p>
+        <div class="row"><button class="btn ghost" id="c-no">Keep working</button><button class="btn warn" id="c-yes">Submit test</button></div>
+      </div>`, true);
+    $('c-no').onclick = hideOverlay;
+    $('c-yes').onclick = () => submit('submitted');
+    $('c-no').focus();
+  }
+
+  function stopTest() {
+    T.ended = true;
+    clearInterval(T.timer);
+    guard.on = false;
+    hideOverlay();
+    exitFs();
+  }
+
+  async function submit(reason) {
+    if (!T || T.ended) return;
+    stopTest();
+    try { await api('submit', { token: S.token, clientId: T.clientId, reason }); } catch { /* already closed by the server */ }
+    done(reason);
+  }
+
+  function closed(msg) {
+    if (!T || T.ended) return;
+    stopTest();
+    done('closed', msg);
+  }
+
+  function done(reason, msg) {
+    setTop('');
+    const bad = reason === 'too_many_violations';
+    const title = bad ? 'Your test was submitted automatically'
+      : reason === 'time_up' ? 'Time is up, and your answers are submitted'
+      : reason === 'closed' ? 'This test is closed'
+      : msg ? 'Assessment already completed' : 'Your answers are submitted';
+    const text = bad ? 'You left the test window or full screen too many times. Your answers up to that point were saved, and the recruiter can see what happened.'
+      : msg || 'Thank you. The recruiter will review your result and contact you through AlignGrad.';
+    app.innerHTML = `
+      <section class="band"><div class="panel" style="max-width:640px;margin:0 auto">
+        <div class="done-mark ${bad ? 'bad' : ''}" aria-hidden="true">${bad ? '!' : '✓'}</div>
+        <h1 style="font-size:clamp(28px,4vw,38px);font-weight:600">${esc(title)}</h1>
+        <p>${esc(text)}</p>
+        ${DEMO ? `<div class="nav"><button class="btn" id="d-admin">See the recruiter view</button><button class="btn ghost" id="d-home">Try another job</button></div>`
+               : '<p class="mute">You can close this window now.</p>'}
+      </div></section>`;
+    if (DEMO) {
+      $('d-admin').onclick = () => admin();
+      $('d-home').onclick = () => { S.token = null; store.set('ag-token', null); home(); };
+    }
+  }
+
+  // ---------- proctoring ----------
+  function report(type, detail) {
+    if (!guard.on || !T) return;
+    api('event', { token: S.token, clientId: T.clientId, type, detail })
+      .then(r => {
+        if (!T || T.ended) return;
+        T.strikes = r.strikes;
+        renderStrikes();
+        if (r.terminated) { stopTest(); done('too_many_violations'); }
+      })
+      .catch(e => { if (e.status === 409) closed(e.message); });
+  }
+
+  function warn(title, text) {
+    if (!guard.on || !T) return;
+    showOverlay(`
+      <div class="panel" role="alertdialog" aria-modal="true" aria-labelledby="w-t">
+        <h2 id="w-t">${esc(title)}</h2>
+        <p>${esc(text)} This has been recorded for the recruiter.</p>
+        <p class="strikes" id="wstrikes"></p>
+        <p class="mute small">On warning ${T.max} your test is submitted automatically. The timer keeps running.</p>
+        <div class="row"><button class="btn" id="w-back">${T.fsOk ? 'Return to full screen' : 'Return to the test'}</button></div>
+      </div>`);
+    renderStrikes();
+    $('w-back').onclick = async () => {
+      if (T && T.fsOk && !document.fullscreenElement) T.fsOk = await enterFs();
+      hideOverlay();
+    };
+    $('w-back').focus();
+  }
+
+  function leave(why) {
+    if (!guard.on || guard.away) return;
+    guard.away = true;
+    guard.awayAt = Date.now();
+    report('left_test', why);
+  }
+  function back() {
+    if (!guard.on || !guard.away) return;
+    guard.away = false;
+    report('returned', `Away for ${Math.max(1, Math.round((Date.now() - guard.awayAt) / 1000))} s`);
+    warn('You left the test window', 'Switching tabs, windows or apps is not allowed.');
+  }
+
+  document.addEventListener('visibilitychange', () => (document.hidden ? leave('Switched tab or minimised the browser') : back()));
+  addEventListener('blur', () => {
+    clearTimeout(guard.blurTimer);
+    guard.blurTimer = setTimeout(() => { if (!document.hasFocus()) leave('Clicked outside the test window'); }, 400);
+  });
+  addEventListener('focus', () => { clearTimeout(guard.blurTimer); back(); });
+  document.addEventListener('fullscreenchange', () => {
+    if (!guard.on || !T || T.ended) return;
+    if (document.fullscreenElement) { T.fsActive = true; return; }
+    if (!T.fsActive) return;
+    T.fsActive = false;
+    if (!guard.away) report('fullscreen_exit', 'Left full screen');
+    warn('You left full screen', 'The test must stay in full screen.');
+  });
+
+  ['copy', 'cut', 'paste'].forEach(type => document.addEventListener(type, e => {
+    if (!guard.on) return;
+    e.preventDefault();
+    report(type);
+    toast('Copy and paste are turned off during the test.');
+  }));
+  document.addEventListener('contextmenu', e => {
+    if (!guard.on) return;
+    e.preventDefault();
+    report('right_click');
+    toast('Right-click is turned off during the test.');
+  });
+  document.addEventListener('dragstart', e => { if (guard.on) e.preventDefault(); });
+  document.addEventListener('keydown', e => {
+    if (!guard.on) return;
+    const k = (e.key || '').toLowerCase(), mod = e.ctrlKey || e.metaKey;
+    const devtools = k === 'f12' || (mod && e.shiftKey && ['i', 'j', 'c'].includes(k)) || (e.metaKey && e.altKey && ['i', 'j', 'c'].includes(k));
+    const clip = mod && !e.shiftKey && ['c', 'v', 'x'].includes(k);
+    const other = mod && ['u', 'p', 's', 'a', 'f'].includes(k);
+    if (!devtools && !clip && !other) return;
+    e.preventDefault();
+    if (clip) report(k === 'c' ? 'copy' : k === 'v' ? 'paste' : 'cut', 'Keyboard shortcut');
+    else report('blocked_key', (e.metaKey ? 'Cmd+' : mod ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey ? 'Shift+' : '') + e.key);
+    toast('That shortcut is turned off during the test.');
+  });
+  document.addEventListener('keyup', e => {
+    if (guard.on && e.key === 'PrintScreen') { report('blocked_key', 'PrintScreen'); toast('Screenshots are recorded.'); }
+  });
+  addEventListener('beforeunload', e => { if (guard.on) { e.preventDefault(); e.returnValue = ''; } });
+
+  // ---------- admin ----------
+  const STATUS = { ready: 'Not started', in_progress: 'In progress', submitted: 'Submitted', time_up: 'Time ran out', too_many_violations: 'Auto-submitted', closed: 'Closed' };
+  const statusOf = r => (r.status === 'submitted' ? STATUS[r.endReason] || 'Submitted' : STATUS[r.status]);
+  const EVENT_LABEL = {
+    left_test: 'Left the test window', returned: 'Came back', fullscreen_exit: 'Left full screen',
+    fullscreen_unsupported: 'Full screen not available', copy: 'Tried to copy', cut: 'Tried to cut', paste: 'Tried to paste',
+    right_click: 'Right-clicked', blocked_key: 'Blocked shortcut', resumed: 'Reopened the test', devtools_suspected: 'Developer tools suspected'
+  };
+  const MAJOR = new Set(['left_test', 'fullscreen_exit']);
+  const when = t => (t ? new Date(t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–');
+
+  function admin() {
+    document.body.classList.add('recruiter');
+    if (!DEMO && location.pathname !== '/admin') history.replaceState(null, '', '/admin');
+    if (DEMO) location.hash = 'admin';
+    setTop('<button class="link" id="top-home">Candidate view</button>');
+    $('top-home').onclick = () => home();
+    if (S.adminPw) return adminView();
+    app.innerHTML = `
+      <section class="band"><form class="panel" id="adm-form" style="max-width:440px;margin:0 auto" novalidate>
+        <h2>Recruiter sign in</h2>
+        <label for="adm-pw">Admin password</label>
+        <input id="adm-pw" type="password" autocomplete="current-password" value="${DEMO ? 'demo' : ''}">
+        ${DEMO ? '<p class="mute small">The demo password is filled in for you.</p>' : ''}
+        <p class="err" id="adm-err"></p>
+        <button class="btn" style="width:100%">Sign in</button>
+      </form></section>`;
+    $('adm-form').onsubmit = async e => {
+      e.preventDefault();
+      const pw = $('adm-pw').value;
+      try { await api('admin/check', {}, pw); S.adminPw = pw; store.set('ag-admin', pw); adminView(); }
+      catch (err) { $('adm-err').textContent = err.message; }
+    };
+  }
+
+  async function adminView() {
+    let rows, jobs;
+    try { [rows, jobs] = await Promise.all([api('admin/results', {}, S.adminPw), api('jobs')]); }
+    catch (e) {
+      if (e.status === 401) { S.adminPw = null; store.set('ag-admin', null); return admin(); }
+      return fatal(e.message);
+    }
+    const fin = rows.filter(r => r.status === 'submitted');
+    const avg = fin.length ? Math.round(100 * fin.reduce((s, r) => s + r.score / r.total, 0) / fin.length) : null;
+    const flagged = rows.filter(r => r.integrity === 'Low' || r.integrity === 'Medium').length;
+    app.innerHTML = `
+      <section class="band">
+        <div class="qhead"><h1 style="margin:0">Assessment results</h1><button class="btn ghost" id="refresh">Refresh</button></div>
+        <div class="stats">
+          <div><b>${rows.length}</b><span>candidates</span></div>
+          <div><b>${fin.length}</b><span>finished</span></div>
+          <div><b>${avg == null ? '–' : avg + '%'}</b><span>average score</span></div>
+          <div class="${flagged ? 'hot' : ''}"><b>${flagged}</b><span>flagged for integrity</span></div>
+        </div>
+        <div class="panel">${rows.length ? `
+          <table class="stack"><thead><tr><th>Candidate</th><th>Job</th><th>Score</th><th>Integrity</th><th>Status</th><th>Finished</th></tr></thead>
+          <tbody>${rows.map((r, i) => `
+            <tr data-i="${i}" tabindex="0">
+              <td><b>${esc(r.name)}</b><br><span class="mute small">${esc(r.email)}</span></td>
+              <td>${esc(r.job)}</td>
+              <td>${r.score == null ? '–' : `${r.score} / ${r.total}`}</td>
+              <td>${r.integrity ? `<span class="pill ${r.integrity}">${r.integrity}</span>` : '–'}</td>
+              <td>${esc(statusOf(r))}</td>
+              <td>${when(r.submittedAt)}</td>
+            </tr>`).join('')}</tbody></table>
+          <p class="mute small" style="margin:12px 0 0">Select a candidate to see their activity timeline and answers.</p>`
+          : `<h2>No candidates yet</h2><p class="mute">When a student takes a test, their score and activity appear here.</p>`}
+        </div>
+        <div id="detail"></div>
+      </section>
+      <section class="band">
+        <h2>Question bank</h2>
+        <div class="stats">${jobs.map(j => `<div><b>${j.bank}</b><span>${esc(j.title)} questions · ${j.count} per test</span></div>`).join('')}</div>
+        <form class="panel" id="aq" novalidate>
+          <h3>Add a question</h3>
+          <div class="cols">
+            <div><label for="aq-job">Job</label><select id="aq-job">${jobs.map(j => `<option value="${esc(j.id)}">${esc(j.title)}</option>`).join('')}</select></div>
+            <div><label for="aq-ans">Correct option</label><select id="aq-ans"><option value="0">Option A</option><option value="1">Option B</option><option value="2">Option C</option><option value="3">Option D</option></select></div>
+          </div>
+          <label for="aq-text">Question</label><textarea id="aq-text"></textarea>
+          <label for="aq-code">Code snippet (optional)</label><textarea id="aq-code" style="font-family:'JetBrains Mono',monospace"></textarea>
+          <div class="cols">${['A', 'B', 'C', 'D'].map((l, i) => `<div><label for="aq-o${i}">Option ${l}</label><input id="aq-o${i}"></div>`).join('')}</div>
+          <p class="err" id="aq-err"></p>
+          <button class="btn">Add question</button>
+        </form>
+      </section>`;
+    $('refresh').onclick = adminView;
+    app.querySelectorAll('tbody tr').forEach(tr => {
+      const open = () => showDetail(rows[Number(tr.dataset.i)]);
+      tr.onclick = open;
+      tr.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+    });
+    $('aq').onsubmit = async e => {
+      e.preventDefault();
+      const err = $('aq-err');
+      err.style.color = '';
+      try {
+        const r = await api('admin/question', {
+          jobId: $('aq-job').value, text: $('aq-text').value, code: $('aq-code').value,
+          options: [0, 1, 2, 3].map(i => $('aq-o' + i).value), answer: Number($('aq-ans').value)
+        }, S.adminPw);
+        ['aq-text', 'aq-code', 'aq-o0', 'aq-o1', 'aq-o2', 'aq-o3'].forEach(id => { $(id).value = ''; });
+        const job = jobs.find(j => j.id === $('aq-job').value);
+        err.style.color = 'var(--ok)';
+        err.textContent = `Added. ${job ? job.title : 'This job'} now has ${r.bank} questions.`;
+      } catch (x) { err.textContent = x.message; }
+    };
+  }
+
+  function showDetail(r) {
+    const start = r.startedAt;
+    const rel = t => (start ? fmtClock(Math.max(0, Math.round((t - start) / 1000))) : '–');
+    const items = [];
+    if (start) items.push(`<li><time>00:00</time><span>Started the test</span></li>`);
+    r.events.forEach(e => items.push(`<li><time>${rel(e.t)}</time><span class="${MAJOR.has(e.type) ? 'major' : ''}">${esc(EVENT_LABEL[e.type] || e.type)}${e.detail ? ` <span class="mute">· ${esc(e.detail)}</span>` : ''}</span></li>`));
+    if (r.submittedAt) items.push(`<li><time>${rel(r.submittedAt)}</time><span>${esc(statusOf(r))}</span></li>`);
+    $('detail').innerHTML = `
+      <div class="panel" style="margin-top:20px" id="detail-panel">
+        <div class="qhead"><h2 style="margin:0">${esc(r.name)}</h2><button class="link" id="dt-close">Close</button></div>
+        <p class="mute">${esc(r.email)} · ${esc(r.job)} · ${r.score == null ? 'Not finished' : `Score ${r.score} / ${r.total}`} · ${r.strikes} warnings, ${r.minors} blocked actions ${r.integrity ? `· <span class="pill ${r.integrity}">${r.integrity} integrity</span>` : ''}</p>
+        <div class="detail">
+          <div><h3>Activity timeline</h3>${items.length ? `<ol class="tl">${items.join('')}</ol>` : '<p class="mute">Not started yet.</p>'}</div>
+          <div><h3>Answers</h3><ol class="ans">${r.questions.map((q, i) => `
+            <li class="${q.ok ? '' : 'no'}"><b>${i + 1}. ${esc(q.text)}</b><br>
+            Answer: ${q.given == null ? '<i>Not answered</i>' : esc(q.given)}${q.ok ? '' : `<br><span class="mute">Correct: ${esc(q.correct)}</span>`}</li>`).join('')}</ol></div>
+        </div>
+      </div>`;
+    $('dt-close').onclick = () => { $('detail').innerHTML = ''; };
+    $('detail-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // ---------- start ----------
+  $('home-link').onclick = e => { e.preventDefault(); if (!guard.on) home(); };
+  const qs = new URLSearchParams(location.search);
+  if (!DEMO && qs.get('t')) {
+    S.token = qs.get('t');
+    store.set('ag-token', S.token);
+    history.replaceState(null, '', location.pathname);
+  }
+  if (location.pathname === '/admin' || location.hash === '#admin') admin();
+  else if (S.token) rules();
+  else home();
+}
+
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#ap-name,#ap-email').forEach(e=>{was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
