@@ -1,0 +1,26 @@
+# systemd service: starts the portal at boot and restarts it if it stops.
+# setup.sh fills in __APP_DIR__, __DATA_DIR__ and __NODE__.
+[Unit]
+Description=AlignGrad assessment portal
+After=network.target
+
+[Service]
+Type=simple
+User=aligngrad-assess
+Group=aligngrad-assess
+WorkingDirectory=__APP_DIR__
+EnvironmentFile=/etc/aligngrad-assessment.env
+ExecStart=__NODE__ server.js
+Restart=always
+RestartSec=3
+
+# Hardening: the app can write only to its data folder.
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0077
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=__DATA_DIR__
+
+[Install]
+WantedBy=multi-user.target

@@ -25,6 +25,10 @@ Settings (environment variables):
 | `DB_FILE` | Where results are stored (default `data/db.json`) |
 | `REQUIRE_CAMERA` | `false` makes the webcam optional (default: required) |
 | `SNAP_DIR` | Where webcam photos are stored (default `data/snapshots`) |
+| `HOST` | Address to listen on (default `127.0.0.1`, this computer only) |
+| `TRUST_PROXY` | `true` when nginx is in front, so each visitor's real address is used for rate limits |
+
+**Putting it online:** see [deploy/DEPLOY.md](deploy/DEPLOY.md) for the step-by-step guide to running it at assessment.aligngrad.com.
 
 ### Check it without a server
 
@@ -91,7 +95,7 @@ A web page cannot see a phone under the desk, a second screen, or someone just o
 
 ## Before going live
 
-1. Put it on HTTPS at a subdomain, such as `assessment.aligngrad.com`.
+1. Put it on HTTPS at a subdomain, such as `assessment.aligngrad.com` (see [deploy/DEPLOY.md](deploy/DEPLOY.md)).
 2. Replace the JSON file with a real database (PostgreSQL or MySQL) if you expect many students at once.
 3. Set strong `ADMIN_PASSWORD` and `HANDOFF_KEY`, and set `SELF_APPLY=false`.
 4. Write a larger question bank: at least 3× the questions per test.

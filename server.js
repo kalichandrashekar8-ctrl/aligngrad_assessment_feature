@@ -12,6 +12,8 @@ const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'change-me-admin';
 const HANDOFF_KEY = process.env.HANDOFF_KEY || 'change-me-handoff-key';
 const SELF_APPLY = process.env.SELF_APPLY !== 'false'; // turn off once AlignGrad uses /api/handoff
+const TRUST_PROXY = process.env.TRUST_PROXY === 'true';  // set when nginx sits in front and sends X-Real-IP
+const HOST = process.env.HOST || '127.0.0.1';             // only nginx on the same machine can reach it
 const DB_FILE = process.env.DB_FILE || path.join(__dirname, 'data', 'db.json');
 const SNAP_DIR = process.env.SNAP_DIR || path.join(__dirname, 'data', 'snapshots');
 const REQUIRE_CAMERA = process.env.REQUIRE_CAMERA !== 'false';
@@ -102,7 +104,8 @@ http.createServer(async (req, res) => {
       return res.end(fs.readFileSync(path.join(__dirname, 'public', file)));
     }
     if (req.method === 'POST' && url.pathname.startsWith('/api/')) {
-      if (limited(req.socket.remoteAddress)) return send(res, 429, { error: 'Too many requests. Wait a minute.' });
+      const ip = (TRUST_PROXY && req.headers['x-real-ip']) || req.socket.remoteAddress;
+      if (limited(ip)) return send(res, 429, { error: 'Too many requests. Wait a minute.' });
       const route = url.pathname.slice(5);
       const body = await readBody(req, route === 'snapshot' ? 512 * 1024 : 64 * 1024);
       const auth = {
@@ -120,4 +123,4 @@ http.createServer(async (req, res) => {
     console.error(e);
     send(res, 500, { error: 'Server error.' });
   }
-}).listen(PORT, () => console.log(`AlignGrad Assessment running at ${BASE_URL}`));
+}).listen(PORT, HOST, () => console.log(`AlignGrad Assessment listening on ${HOST}:${PORT}, public address ${BASE_URL}`));
