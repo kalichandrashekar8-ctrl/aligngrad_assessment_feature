@@ -6,9 +6,13 @@
 
   const MAX_STRIKES = 3;        // serious violations before auto-submit
   const GRACE_MS = 5000;        // network slack after the timer ends
-  const MAJOR = new Set(['left_test', 'fullscreen_exit']);
+  const MAX_SNAPSHOTS = 80;     // per attempt
+  const SNAP_GAP_FLAG = 120;    // seconds without a camera photo before it is flagged
+  const MAJOR = new Set(['left_test', 'fullscreen_exit', 'camera_off']);
   const EVENTS = new Set(['left_test', 'returned', 'fullscreen_exit', 'fullscreen_unsupported',
-    'copy', 'cut', 'paste', 'right_click', 'blocked_key', 'resumed', 'devtools_suspected']);
+    'copy', 'cut', 'paste', 'right_click', 'blocked_key', 'resumed', 'devtools_suspected',
+    'camera_off', 'camera_back', 'camera_unavailable', 'no_face', 'multiple_faces']);
+  const SNAP_KINDS = new Set(['reference', 'periodic', 'no_face', 'multiple_faces']);
 
   class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
   const fail = (s, m) => { throw new HttpError(s, m); };
@@ -31,13 +35,29 @@
 
   const str = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
 
-  function create(db, save, now) {
+  // opts.storeImage(token, n, base64) and opts.loadImage(token, n) keep camera photos;
+  // opts.requireCamera makes the webcam compulsory.
+  function create(db, save, now, opts) {
     now = now || (() => Date.now());
+    opts = opts || {};
+    const requireCamera = !!opts.requireCamera;
 
     const findJob = id => db.jobs.find(j => j.id === id) || fail(404, 'Job not found.');
     const findQ = id => db.questions.find(q => q.id === id);
     const strikes = a => a.events.filter(e => MAJOR.has(e.type)).length;
-    const minors = a => a.events.filter(e => !MAJOR.has(e.type) && e.type !== 'returned' && e.type !== 'resumed').length;
+    const QUIET = new Set(['returned', 'resumed', 'camera_back']);
+    const minors = a => a.events.filter(e => !MAJOR.has(e.type) && !QUIET.has(e.type)).length;
+    const has = (a, type) => a.events.some(e => e.type === type);
+
+    // Longest stretch of the test, in seconds, with no camera photo received.
+    function cameraGap(a) {
+      if (!a.startedAt) return null;
+      const end = a.submittedAt || Math.min(now(), a.deadline);
+      const times = [a.startedAt].concat((a.snapshots || []).map(x => x.t), [end]).sort((x, y) => x - y);
+      let gap = 0;
+      for (let i = 1; i < times.length; i++) gap = Math.max(gap, times[i] - times[i - 1]);
+      return Math.round(gap / 1000);
+    }
     const publicJob = j => ({ id: j.id, title: j.title, company: j.company, skill: j.skill, minutes: j.minutes, count: j.count });
 
     function log(a, type, detail) {
@@ -76,8 +96,9 @@
     function integrity(a) {
       if (a.status === 'ready') return null;
       const s = strikes(a);
-      if (a.endReason === 'too_many_violations' || s >= MAX_STRIKES) return 'Low';
-      if (s > 0 || minors(a) > 3) return 'Medium';
+      if (a.endReason === 'too_many_violations' || s >= MAX_STRIKES || has(a, 'multiple_faces')) return 'Low';
+      const gap = cameraGap(a);
+      if (s > 0 || minors(a) > 3 || has(a, 'no_face') || has(a, 'camera_unavailable') || (requireCamera && gap > SNAP_GAP_FLAG)) return 'Medium';
       return 'High';
     }
 
@@ -94,7 +115,7 @@
         token: uid(), name, email, jobId: job.id, applicationId: str(b.applicationId, 80) || null,
         createdAt: now(), status: 'ready', clientId: null,
         questionIds: shuffle(pool).slice(0, job.count).map(q => q.id),
-        optionOrder: {}, answers: {}, events: []
+        optionOrder: {}, answers: {}, events: [], snapshots: []
       };
       a.questionIds.forEach(id => { a.optionOrder[id] = shuffle(findQ(id).options.map((_, i) => i)); });
       db.attempts.push(a);
@@ -113,7 +134,7 @@
 
       session: b => {
         const a = byToken(b.token);
-        return { name: a.name, job: publicJob(findJob(a.jobId)), status: a.status, endReason: a.endReason || null, maxStrikes: MAX_STRIKES };
+        return { name: a.name, job: publicJob(findJob(a.jobId)), status: a.status, endReason: a.endReason || null, maxStrikes: MAX_STRIKES, cameraRequired: requireCamera };
       },
 
       start: b => {
@@ -131,7 +152,7 @@
         save();
         return {
           clientId: a.clientId, deadline: a.deadline, serverNow: now(),
-          strikes: strikes(a), maxStrikes: MAX_STRIKES, answers: a.answers,
+          strikes: strikes(a), maxStrikes: MAX_STRIKES, answers: a.answers, cameraRequired: requireCamera,
           questions: a.questionIds.map(id => {
             const q = findQ(id);
             return { id: q.id, text: q.text, code: q.code || null, options: a.optionOrder[id].map(i => ({ i, text: q.options[i] })) };
@@ -159,6 +180,23 @@
         return { strikes: s, maxStrikes: MAX_STRIKES, terminated: false };
       },
 
+      // A webcam photo: a reference at the start, then random ones, plus one whenever the face check fails.
+      snapshot: b => {
+        const a = live(b.token, b.clientId);
+        if (!SNAP_KINDS.has(b.kind)) fail(400, 'Unknown photo type.');
+        const img = String(b.image || '');
+        const prefix = 'data:image/jpeg;base64,';
+        if (!img.startsWith(prefix) || img.length > 400000 || !/^[A-Za-z0-9+/=]+$/.test(img.slice(prefix.length))) fail(400, 'Invalid photo.');
+        a.snapshots = a.snapshots || [];
+        if (a.snapshots.length >= MAX_SNAPSHOTS) return { stored: false };
+        const faces = Number.isInteger(b.faces) && b.faces >= -1 && b.faces <= 20 ? b.faces : -1;
+        const n = a.snapshots.length;
+        if (opts.storeImage) opts.storeImage(a.token, n, img.slice(prefix.length));
+        a.snapshots.push({ n, t: now(), kind: b.kind, faces });
+        save();
+        return { stored: true };
+      },
+
       submit: b => {
         const a = live(b.token, b.clientId);
         finish(a, b.reason === 'time_up' ? 'time_up' : 'submitted');
@@ -178,6 +216,7 @@
             score: a.score == null ? null : a.score, total: a.total || a.questionIds.length,
             createdAt: a.createdAt, startedAt: a.startedAt || null, submittedAt: a.submittedAt || null,
             strikes: strikes(a), minors: minors(a), integrity: integrity(a), events: a.events,
+            snapshots: a.snapshots || [], cameraGap: cameraGap(a), cameraRequired: requireCamera,
             questions: a.questionIds.map(id => {
               const q = findQ(id) || { text: '(deleted question)', options: [], answer: -1 };
               const given = a.answers[id];
@@ -185,6 +224,16 @@
             })
           };
         });
+      },
+
+      'admin/snapshot': (b, auth) => {
+        if (!auth.admin) fail(401, 'Wrong admin password.');
+        const a = db.attempts.find(x => x.token === b.token) || fail(404, 'Candidate not found.');
+        const n = Number(b.n);
+        if (!Number.isInteger(n) || n < 0 || n >= (a.snapshots || []).length) fail(404, 'Photo not found.');
+        const data = opts.loadImage ? opts.loadImage(a.token, n) : null;
+        if (!data) fail(404, 'Photo not found.');
+        return { image: 'data:image/jpeg;base64,' + data };
       },
 
       'admin/question': (b, auth) => {

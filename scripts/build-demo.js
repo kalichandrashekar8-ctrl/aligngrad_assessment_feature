@@ -14,7 +14,13 @@ const demoApi = `
   try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; }
   if (!db || !db.jobs) db = { jobs: SEED.jobs, questions: SEED.questions, attempts: [] };
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* demo still works without storage */ } }
-  var core = AssessCore.create(db, save);
+  // Cameras cannot run inside the demo page, so the camera is optional here and photos stay in memory.
+  var photos = {};
+  var core = AssessCore.create(db, save, undefined, {
+    requireCamera: false,
+    storeImage: function (token, n, b64) { photos[token + '/' + n] = b64; },
+    loadImage: function (token, n) { return photos[token + '/' + n] || null; }
+  });
   window.DEMO_API = function (route, body, admin) {
     return new Promise(function (resolve, reject) {
       setTimeout(function () {

@@ -117,6 +117,137 @@
     };
   }
 
+  // ---------- webcam ----------
+  // Faces are found in the browser with face-api (served from this site, so video never leaves it).
+  // Photos go to the server, where the recruiter can review them.
+  const cam = { stream: null, video: null, ok: false, faceReady: null, checkTimer: 0, snapTimer: 0, noFace: 0, many: false, missing: false, busy: false };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  function loadFace() {
+    if (cam.faceReady) return cam.faceReady;
+    cam.faceReady = new Promise(resolve => {
+      if (window.faceapi) return resolve(window.faceapi);
+      const el = document.createElement('script');
+      el.src = 'vendor/face-api.js';
+      el.onload = () => resolve(window.faceapi || null);
+      el.onerror = () => resolve(null);
+      document.head.appendChild(el);
+    }).then(fa => (fa ? fa.nets.tinyFaceDetector.loadFromUri('vendor/models').then(() => fa) : null)).catch(() => null);
+    return cam.faceReady;
+  }
+
+  // Number of faces in view, or -1 when the check cannot run.
+  async function countFaces() {
+    const fa = await loadFace();
+    const v = cam.video;
+    if (!fa || !v || v.readyState < 2) return -1;
+    try { return (await fa.detectAllFaces(v, new fa.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 }))).length; } catch { return -1; }
+  }
+
+  async function cameraOn() {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false });
+    cam.stream = stream;
+    if (!cam.video) {
+      cam.video = document.createElement('video');
+      cam.video.muted = true;
+      cam.video.playsInline = true;
+      cam.video.setAttribute('playsinline', '');
+      cam.video.setAttribute('aria-label', 'Your camera');
+    }
+    cam.video.srcObject = stream;
+    stream.getVideoTracks().forEach(t => t.addEventListener('ended', cameraLost));
+    await cam.video.play().catch(() => {});
+    return stream;
+  }
+  const cameraLive = () => !!(cam.stream && cam.stream.getVideoTracks().some(t => t.readyState === 'live'));
+  function mountVideo(box) { if (cam.video && box) { box.textContent = ''; box.appendChild(cam.video); cam.video.play().catch(() => {}); } }
+  function cameraStop() {
+    clearInterval(cam.checkTimer);
+    clearTimeout(cam.snapTimer);
+    if (cam.stream) cam.stream.getTracks().forEach(t => t.stop());
+    cam.stream = null;
+    cam.ok = false;
+  }
+
+  function grab() {
+    const v = cam.video;
+    if (!v || v.readyState < 2 || !v.videoWidth) return null;
+    const c = document.createElement('canvas');
+    c.width = 320;
+    c.height = Math.round(320 * v.videoHeight / v.videoWidth);
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.6);
+  }
+
+  function snap(kind, faces) {
+    if (!T || T.ended || !cameraLive()) return;
+    const image = grab();
+    if (!image) return;
+    api('snapshot', { token: S.token, clientId: T.clientId, kind, faces: faces == null ? -1 : faces, image })
+      .catch(e => { if (e.status === 409) closed(e.message); });
+  }
+
+  // A photo at a random moment every 20 to 40 seconds.
+  function scheduleSnap() {
+    cam.snapTimer = setTimeout(async () => {
+      if (!T || T.ended) return;
+      snap('periodic', await countFaces());
+      scheduleSnap();
+    }, 20000 + Math.random() * 20000);
+  }
+
+  function camFlag(text) {
+    const el = $('cam-flag');
+    if (el) el.textContent = text;
+    if (text) toast(text + '. This is recorded.');
+  }
+
+  // Checks the face every 5 seconds: no face twice in a row, or more than one face, is flagged.
+  async function faceWatch() {
+    if (!T || T.ended || cam.busy || guard.away) return;
+    if (!cameraLive()) return cameraLost();
+    cam.busy = true;
+    const n = await countFaces();
+    cam.busy = false;
+    if (!T || T.ended || n < 0) return;
+    if (n === 0) {
+      cam.noFace++;
+      if (cam.noFace === 2) { report('no_face', 'No face seen for about 10 s'); snap('no_face', 0); camFlag('Your face is not visible'); }
+    } else {
+      if (cam.noFace >= 2 && !cam.many) camFlag('');
+      cam.noFace = 0;
+    }
+    if (n > 1 && !cam.many) { cam.many = true; report('multiple_faces', n + ' faces in view'); snap('multiple_faces', n); camFlag('More than one face is in view'); }
+    else if (n <= 1 && cam.many) { cam.many = false; if (!cam.noFace) camFlag(''); }
+  }
+
+  function cameraLost() {
+    if (!guard.on || !T || T.ended || cam.missing) return;
+    cam.missing = true;
+    report('camera_off', 'Camera stopped or was unplugged');
+    showOverlay(`
+      <div class="panel" role="alertdialog" aria-modal="true" aria-labelledby="k-t">
+        <h2 id="k-t">Your camera turned off</h2>
+        <p>The camera must stay on for the whole test. This has been recorded for the recruiter.</p>
+        <p class="strikes" id="wstrikes"></p>
+        <p class="err" id="k-err"></p>
+        <div class="row"><button class="btn" id="k-on">Turn the camera back on</button></div>
+      </div>`);
+    renderStrikes();
+    $('k-on').onclick = async () => {
+      try {
+        await cameraOn();
+        mountVideo($('cam-live'));
+        cam.missing = false;
+        report('camera_back');
+        if (T.fsOk && !document.fullscreenElement) T.fsOk = await enterFs();
+        hideOverlay();
+      } catch {
+        $('k-err').textContent = 'The camera could not start. Check that no other app is using it, then try again.';
+      }
+    };
+  }
+
   // ---------- rules and consent ----------
   async function rules() {
     document.body.classList.remove('recruiter');
@@ -138,12 +269,58 @@
           <li><b>Copy, paste and right-click are turned off.</b>Every attempt is recorded for the recruiter.</li>
           <li><b>Your answers save as you go.</b>The test submits itself when the time runs out.</li>
           <li><b>Use one window.</b>Refreshing does not pause the timer, and opening the test elsewhere closes this window.</li>
+          <li><b>Keep your face in view of the camera.</b>Photos are taken at random times. A missing face or a second person is flagged.</li>
         </ul>
+        <div class="camcheck">
+          <div class="cam-box" id="cam-box"><span>Camera is off</span></div>
+          <div>
+            <h3>Camera check</h3>
+            <p>${s.cameraRequired ? 'Your webcam must stay on for the whole test.' : 'In this preview the webcam is optional.'} It takes a photo when you start and more at random times, and checks that only you are in view. Only the recruiter sees the photos.</p>
+            <p class="cam-msg" id="cam-msg" aria-live="polite"></p>
+            <button type="button" class="btn ghost" id="cam-on">Turn on camera</button>
+          </div>
+        </div>
         <label class="check" for="agree"><input type="checkbox" id="agree"><span>I will take this test on my own, without other tabs, apps, notes or help from anyone.</span></label>
         <p class="err" id="st-err"></p>
         <button class="btn" id="start" disabled>${resume ? 'Return to the test' : 'Start in full screen'}</button>
       </div></section>`;
-    $('agree').onchange = () => { $('start').disabled = !$('agree').checked; };
+    const update = () => { $('start').disabled = !($('agree').checked && (cam.ok || !s.cameraRequired)); };
+    const msg = (t, ok) => { const el = $('cam-msg'); if (el) { el.textContent = t; el.classList.toggle('ok', !!ok); } };
+    $('agree').onchange = update;
+    const check = async () => {
+      mountVideo($('cam-box'));
+      $('cam-on').hidden = true;
+      msg('Checking your face…');
+      while ($('cam-msg') && cameraLive()) {
+        const n = await countFaces();
+        if (n === 1 || n === -1) {
+          cam.ok = true;
+          msg(n === 1 ? 'Face found. You are ready.' : 'Camera is on. The automatic face check could not load, so the recruiter will review your photos.', true);
+          return update();
+        }
+        cam.ok = false;
+        update();
+        msg(n === 0 ? 'We can’t see your face. Sit facing the camera in good light.' : 'More than one face is in view. Only you should be in the frame.');
+        await sleep(1000);
+      }
+    };
+    $('cam-on').onclick = async () => {
+      $('cam-on').disabled = true;
+      msg('Starting the camera…');
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('unsupported');
+        await cameraOn();
+      } catch (e) {
+        $('cam-on').disabled = false;
+        const name = e && e.name;
+        msg((name === 'NotAllowedError' ? 'Camera access was blocked. Allow the camera for this site in your browser, then try again.'
+          : name === 'NotFoundError' ? 'No camera was found. Connect a webcam and try again.'
+          : 'The camera could not start here.') + (s.cameraRequired ? ' A working webcam is needed for this test.' : ' You can continue without it in this preview.'));
+        return;
+      }
+      check();
+    };
+    if (cameraLive()) check();
     $('start').onclick = async () => {
       $('start').disabled = true;
       const fs = enterFs(); // must start inside the click
@@ -181,6 +358,8 @@
       <div class="test">
         <section class="panel" id="qpanel" aria-live="polite"></section>
         <aside class="side">
+          <div class="cam-live" id="cam-live"></div>
+          <p class="cam-flag" id="cam-flag" aria-live="assertive"></p>
           <h3>Questions</h3>
           <div class="pal" id="pal"></div>
           <p class="legend">Filled squares are answered.</p>
@@ -192,6 +371,18 @@
     renderStrikes();
     tick();
     T.timer = setInterval(tick, 250);
+    cam.noFace = 0;
+    cam.many = false;
+    cam.missing = false;
+    if (cameraLive()) {
+      mountVideo($('cam-live'));
+      countFaces().then(n => snap('reference', n));
+      scheduleSnap();
+      cam.checkTimer = setInterval(faceWatch, 5000);
+    } else {
+      $('cam-live').innerHTML = '<span>Camera off</span>';
+      report('camera_unavailable', 'Test taken without a camera');
+    }
     if (!fsOk) {
       report('fullscreen_unsupported', 'Browser refused full screen');
       toast('Full screen is not available here. Stay on this page until you submit.');
@@ -286,6 +477,7 @@
     guard.on = false;
     hideOverlay();
     exitFs();
+    cameraStop();
   }
 
   async function submit(reason) {
@@ -419,9 +611,16 @@
   const EVENT_LABEL = {
     left_test: 'Left the test window', returned: 'Came back', fullscreen_exit: 'Left full screen',
     fullscreen_unsupported: 'Full screen not available', copy: 'Tried to copy', cut: 'Tried to cut', paste: 'Tried to paste',
-    right_click: 'Right-clicked', blocked_key: 'Blocked shortcut', resumed: 'Reopened the test', devtools_suspected: 'Developer tools suspected'
+    right_click: 'Right-clicked', blocked_key: 'Blocked shortcut', resumed: 'Reopened the test', devtools_suspected: 'Developer tools suspected',
+    camera_off: 'Camera turned off', camera_back: 'Camera back on', camera_unavailable: 'No camera used',
+    no_face: 'Face not visible', multiple_faces: 'More than one face'
   };
-  const MAJOR = new Set(['left_test', 'fullscreen_exit']);
+  const MAJOR = new Set(['left_test', 'fullscreen_exit', 'camera_off', 'no_face', 'multiple_faces', 'camera_unavailable']);
+  const shotLabel = x => x.kind === 'reference' ? 'Start photo'
+    : x.kind === 'no_face' ? 'No face seen'
+    : x.kind === 'multiple_faces' ? `${x.faces} faces in view`
+    : x.faces === 0 ? 'Random photo · no face' : x.faces > 1 ? `Random photo · ${x.faces} faces` : 'Random photo';
+  const shotBad = x => x.kind === 'no_face' || x.kind === 'multiple_faces' || (x.kind !== 'reference' && x.faces >= 0 && x.faces !== 1);
   const when = t => (t ? new Date(t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–');
 
   function admin() {
@@ -526,6 +725,7 @@
     const start = r.startedAt;
     const rel = t => (start ? fmtClock(Math.max(0, Math.round((t - start) / 1000))) : '–');
     const items = [];
+    const shots = r.snapshots || [];
     if (start) items.push(`<li><time>00:00</time><span>Started the test</span></li>`);
     r.events.forEach(e => items.push(`<li><time>${rel(e.t)}</time><span class="${MAJOR.has(e.type) ? 'major' : ''}">${esc(EVENT_LABEL[e.type] || e.type)}${e.detail ? ` <span class="mute">· ${esc(e.detail)}</span>` : ''}</span></li>`));
     if (r.submittedAt) items.push(`<li><time>${rel(r.submittedAt)}</time><span>${esc(statusOf(r))}</span></li>`);
@@ -539,8 +739,25 @@
             <li class="${q.ok ? '' : 'no'}"><b>${i + 1}. ${esc(q.text)}</b><br>
             Answer: ${q.given == null ? '<i>Not answered</i>' : esc(q.given)}${q.ok ? '' : `<br><span class="mute">Correct: ${esc(q.correct)}</span>`}</li>`).join('')}</ol></div>
         </div>
+        <div class="camsec">
+          <h3>Camera photos</h3>
+          <p class="mute">${shots.length ? `${shots.length} photos · longest gap ${r.cameraGap} s` : 'No camera photos.'}${r.cameraRequired && r.cameraGap > 120 ? ' · <b class="flag">The camera sent nothing for over 2 minutes</b>' : ''}</p>
+          <div class="shots">${shots.map(x => `
+            <figure class="${shotBad(x) ? 'bad' : ''}"><div class="ph" data-n="${x.n}"></div><figcaption>${rel(x.t)} · ${esc(shotLabel(x))}</figcaption></figure>`).join('')}</div>
+        </div>
       </div>`;
     $('dt-close').onclick = () => { $('detail').innerHTML = ''; };
+    (async () => {
+      for (const ph of $('detail').querySelectorAll('.ph')) {
+        try {
+          const d = await api('admin/snapshot', { token: r.token, n: Number(ph.dataset.n) }, S.adminPw);
+          const img = new Image();
+          img.alt = 'Camera photo';
+          img.src = d.image;
+          ph.appendChild(img);
+        } catch { ph.textContent = 'Photo missing'; }
+      }
+    })();
     $('detail-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 

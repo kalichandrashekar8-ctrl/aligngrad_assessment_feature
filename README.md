@@ -23,6 +23,8 @@ Settings (environment variables):
 | `HANDOFF_KEY` | Secret that AlignGrad's server uses to create test links |
 | `SELF_APPLY` | `false` turns off the demo apply form, so tests start only from AlignGrad |
 | `DB_FILE` | Where results are stored (default `data/db.json`) |
+| `REQUIRE_CAMERA` | `false` makes the webcam optional (default: required) |
+| `SNAP_DIR` | Where webcam photos are stored (default `data/snapshots`) |
 
 `node scripts/build-demo.js` rebuilds `demo.html`, a single file that runs the whole app in the browser with no server, for showing people.
 
@@ -50,13 +52,36 @@ The reply holds a one-time `url`. Send the student to it. The same student and j
 | Sharing questions | 8 random questions from a bank of 12+ per job, options shuffled per candidate. |
 | Changing the clock | The deadline is kept on the server. Late answers are refused. |
 | Two windows, or a friend on another computer | Only the newest window can answer; older ones are shut out. |
+| Someone else in the room, or the candidate walking away | Webcam check before the test, then a face check every 5 seconds and photos at random times. |
+| Turning the camera off | Counted as a warning. The test asks them to turn it back on. |
 | Seeing or changing the answer key | Correct answers never leave the server. Scoring happens on the server. |
 
-Each result gets an integrity rating: **High** (no warnings), **Medium** (1–2 warnings or many blocked actions), **Low** (auto-submitted).
+Each result gets an integrity rating:
+- **High:** no warnings.
+- **Medium:** 1–2 warnings, many blocked actions, a missing face, or no camera photo for over 2 minutes.
+- **Low:** auto-submitted, or more than one face in view.
+
+## Webcam monitoring
+
+1. **Before the test:** the candidate turns on the camera. The Start button stays off until exactly one face is in view.
+2. **At the start:** a reference photo is taken.
+3. **During the test:**
+   - A small live preview shows the candidate they are on camera.
+   - Every 5 seconds the browser counts the faces in view.
+   - No face for about 10 seconds, or more than one face, is flagged, recorded with a photo and shown to the candidate.
+   - A random photo is taken every 20–40 seconds.
+4. **Camera turned off or unplugged:** this counts as a warning (the same as leaving the tab), and the test asks the candidate to turn it back on.
+5. **Recruiter view:** each candidate's photos appear in a grid, with flagged photos outlined in red.
+
+Face detection uses [face-api](https://github.com/vladmandic/face-api) (MIT licence, in `public/vendor/`). It runs **in the candidate's browser**, so video never leaves their computer. Only the small photos are sent to your server.
+
+The browser's face count is a helper, not proof. A skilled cheater could tamper with their own browser. The photos are the evidence, and the server separately flags long gaps with no photos. Have a recruiter look at the photos before rejecting anyone.
+
+**Privacy:** photos of candidates are personal data. Tell candidates before they apply (the rules screen already does), keep photos only as long as you need them, delete them after the hiring decision, and follow the data protection law that applies to you, such as India's DPDP Act 2023. Photos are stored in `data/snapshots/`, one folder per attempt.
 
 ## Limits to know
 
-A web page cannot see a phone, a second computer or someone in the room. For more protection, add webcam snapshots (next step below).
+A web page cannot see a phone under the desk, a second screen, or someone just out of the camera's view. The webcam makes these harder, but it can't rule them out.
 
 ## Before going live
 
@@ -64,4 +89,5 @@ A web page cannot see a phone, a second computer or someone in the room. For mor
 2. Replace the JSON file with a real database (PostgreSQL or MySQL) if you expect many students at once.
 3. Set strong `ADMIN_PASSWORD` and `HANDOFF_KEY`, and set `SELF_APPLY=false`.
 4. Write a larger question bank: at least 3× the questions per test.
-5. Optional next steps: webcam snapshots with face checks, coding questions, admin accounts per recruiter, and sending results back to AlignGrad by webhook.
+5. Set up automatic deletion of old webcam photos.
+6. Optional next steps: coding questions, admin accounts for each recruiter, and sending results back to AlignGrad by webhook.
